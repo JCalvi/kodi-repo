@@ -13,6 +13,6 @@ Use Kodi 21 or later for ABC iView+. If you previously installed ABC iView+ dire
 
 ## Publishing
 
-The GitHub Pages workflow checks for stable releases hourly. To refresh immediately, run **Publish Kodi repository** from the Actions tab.
+The GitHub Pages workflow rebuilds the catalog on pushes to this repository’s `main` branch. After publishing a release in an add-on repository, run **Publish Kodi repository** from the Actions tab to refresh the catalog.
 
 To add a future add-on, register its Kodi ID and its JCalvi GitHub repository in `addons.json`. The upstream release needs a tag that matches the version in its `addon.xml` (an optional `v` prefix is accepted), plus an attached Kodi ZIP named `<addon-id>-<version>.zip`. The workflow verifies the GitHub asset digest and the ZIP manifest before deploying the catalog.
