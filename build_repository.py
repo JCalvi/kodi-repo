@@ -1,0 +1,116 @@
+import hashlib
+import html
+import io
+import json
+import re
+import sys
+from pathlib import Path, PurePosixPath
+from urllib.request import Request, urlopen
+from xml.etree import ElementTree as ET
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+
+SOURCE = Path(__file__).resolve().parent
+
+
+def fetch(url):
+    request = Request(url, headers={'User-Agent': 'JCalvi-Kodi-Repository'})
+    with urlopen(request, timeout=60) as response:
+        return response.read()
+
+
+def publish_addon(site, entry):
+    addon_id = entry['id']
+    repository = entry['repository']
+    if not re.fullmatch(r'[a-zA-Z0-9_.-]+', addon_id) or addon_id in {'.', '..'}:
+        raise ValueError(f'Invalid add-on ID: {addon_id}')
+    if not re.fullmatch(r'JCalvi/[a-zA-Z0-9_.-]+', repository):
+        raise ValueError(f'Expected a JCalvi GitHub repository: {repository}')
+
+    release = json.loads(fetch(f'https://api.github.com/repos/{repository}/releases/latest'))
+    tag = release['tag_name']
+    if not re.fullmatch(r'v?\d+(?:\.\d+)+', tag) or release['draft'] or release['prerelease']:
+        raise ValueError(f'{repository} has no supported stable release: {tag}')
+    version = tag.removeprefix('v')
+    filename = f'{addon_id}-{version}.zip'
+    asset, = (asset for asset in release['assets'] if asset['name'] == filename)
+    package = fetch(f'https://github.com/{repository}/releases/download/{tag}/{filename}')
+    digest = f'sha256:{hashlib.sha256(package).hexdigest()}'
+    if digest != asset.get('digest') or len(package) != asset['size']:
+        raise ValueError(f'GitHub asset integrity check failed for {filename}')
+
+    directory = site / addon_id
+    directory.mkdir()
+    with ZipFile(io.BytesIO(package)) as archive:
+        if archive.testzip() is not None:
+            raise ValueError(f'Corrupt ZIP: {filename}')
+        manifest = ET.fromstring(archive.read(f'{addon_id}/addon.xml'))
+        if manifest.tag != 'addon' or manifest.get('id') != addon_id or manifest.get('version') != version:
+            raise ValueError(f'ZIP manifest does not match {filename}')
+        for extension in manifest.findall('extension'):
+            if library := extension.get('library'):
+                archive.getinfo(f'{addon_id}/{library}')
+        metadata = manifest.find("./extension[@point='xbmc.addon.metadata']")
+        assets = {node.text for node in metadata.findall('assets/*')} if metadata is not None else set()
+        assets.update(('icon.png', 'fanart.jpg', 'changelog.txt'))
+        members = set(archive.namelist())
+        for asset_path in sorted(assets - {None, ''}):
+            path = PurePosixPath(asset_path)
+            if path.is_absolute() or '..' in path.parts or '\\' in asset_path:
+                raise ValueError(f'Invalid asset path in {filename}: {asset_path}')
+            member = f'{addon_id}/{path.as_posix()}'
+            if member in members:
+                name = f'changelog-{version}.txt' if path.as_posix() == 'changelog.txt' else path
+                target = directory / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(member))
+
+    (directory / filename).write_bytes(package)
+    print(f'Published {filename}')
+    return manifest
+
+
+def main():
+    site = Path(sys.argv[1])
+    site.mkdir(parents=True, exist_ok=True)
+    repository = ET.parse(SOURCE / 'repository.xml').getroot()
+    repo_id = repository.attrib['id']
+    repo_zip = f'{repo_id}-{repository.attrib["version"]}.zip'
+    repo_directory = site / repo_id
+    repo_directory.mkdir()
+    with ZipFile(repo_directory / repo_zip, 'w') as archive:
+        archive.writestr(ZipInfo(f'{repo_id}/addon.xml'), (SOURCE / 'repository.xml').read_bytes(), ZIP_DEFLATED)
+
+    index = ET.Element('addons')
+    index.append(repository)
+    entries = json.loads((SOURCE / 'addons.json').read_text(encoding='utf-8'))
+    for entry in entries:
+        index.append(publish_addon(site, entry))
+    ET.indent(index)
+    index_xml = ET.tostring(index, encoding='utf-8', xml_declaration=True)
+    (site / 'addons.xml').write_bytes(index_xml)
+    (site / 'addons.xml.sha256').write_text(hashlib.sha256(index_xml).hexdigest() + '\n', encoding='ascii')
+
+    available = ''.join(
+        f'<li>{html.escape(addon.attrib["name"])} {html.escape(addon.attrib["version"])}</li>'
+        for addon in index if addon.get('id') != repo_id
+    )
+    (site / 'index.html').write_text(f'''<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JCalvi Kodi Repository</title>
+<main>
+  <h1>JCalvi Kodi Repository</h1>
+  <p><a href="{repo_id}/{repo_zip}">Download {repo_zip}</a></p>
+  <p>In Kodi, open <strong>Add-ons → Install from zip file</strong> and select
+  the downloaded ZIP. Then open <strong>Install from repository → JCalvi
+  Kodi Repository</strong>.</p>
+  <h2>Available add-ons</h2>
+  <ul>{available}</ul>
+</main>
+</html>
+''', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()
