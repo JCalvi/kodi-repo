@@ -80,6 +80,9 @@ def main():
     with ZipFile(repo_directory / repo_zip, 'w') as archive:
         archive.writestr(ZipInfo(f'{repo_id}/addon.xml'), (SOURCE / 'repository.xml').read_bytes(), ZIP_DEFLATED)
 
+    # Kodi lists HTTP files when the link text matches the relative filename.
+    (site / repo_zip).write_bytes((repo_directory / repo_zip).read_bytes())
+
     index = ET.Element('addons')
     index.append(repository)
     entries = json.loads((SOURCE / 'addons.json').read_text(encoding='utf-8'))
@@ -101,10 +104,15 @@ def main():
 <title>JCalvi Kodi Repository</title>
 <main>
   <h1>JCalvi Kodi Repository</h1>
-  <p><a href="{repo_id}/{repo_zip}">Download {repo_zip}</a></p>
-  <p>In Kodi, open <strong>Add-ons → Install from zip file</strong> and select
-  the downloaded ZIP. Then open <strong>Install from repository → JCalvi
-  Kodi Repository</strong>.</p>
+  <p>Repository installer</p>
+  <p><a href="{repo_zip}">{repo_zip}</a></p>
+  <p>In Kodi, open <strong>Settings → File manager → Add source</strong>, enter
+  <code>https://jcalvi.github.io/kodi-repo/</code>, and name it JCalvi.</p>
+  <p>Open <strong>Add-ons → Install from zip file → JCalvi</strong> and select
+  the repository ZIP. You can also download the ZIP above and select it from
+  local storage.</p>
+  <p>Then open <strong>Install from repository → JCalvi Kodi Repository</strong>.
+  To enable automatic updates, open <strong>Settings → System → Add-ons → Updates</strong>.</p>
   <h2>Available add-ons</h2>
   <ul>{available}</ul>
 </main>
