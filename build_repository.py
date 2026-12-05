@@ -2,9 +2,11 @@ import hashlib
 import html
 import io
 import json
+import os
 import re
 import sys
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -14,6 +16,10 @@ SOURCE = Path(__file__).resolve().parent
 
 def fetch(url):
     request = Request(url, headers={'User-Agent': 'JCalvi-Kodi-Repository'})
+    token = os.environ.get('KODI_GITHUB_TOKEN')
+    endpoint = urlsplit(url)
+    if token and endpoint.scheme == 'https' and endpoint.netloc == 'api.github.com':
+        request.add_unredirected_header('Authorization', f'Bearer {token}')
     with urlopen(request, timeout=60) as response:
         return response.read()
 

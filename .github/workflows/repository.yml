@@ -20,6 +20,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the Kodi repository
+        env:
+          KODI_GITHUB_TOKEN: ${{ github.token }}
         run: python3 build_repository.py _site
       - uses: actions/upload-pages-artifact@v4
         with:
