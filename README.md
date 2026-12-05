@@ -24,6 +24,8 @@ See the [ABC iView+ documentation](https://github.com/JCalvi/plugin.video.abc_iv
 
 ## Publishing
 
-The GitHub Pages workflow rebuilds the catalog on pushes to this repository’s `main` branch. After publishing a release in an add-on repository, run **Publish Kodi repository** from the Actions tab to refresh the catalog.
+The GitHub Pages workflow rebuilds the catalog on pushes to this repository’s `main` branch and can also be run manually via **Publish Kodi repository**. There is no scheduled polling.
+
+ABC iView+ requests a catalog refresh after the release workflow verifies the stable release ZIP. In the [ABC iView+ repository’s Actions secrets](https://github.com/JCalvi/plugin.video.abc_iviewjc/settings/secrets/actions), set `KODI_CATALOG_DISPATCH_TOKEN` to a fine-grained GitHub token limited to **JCalvi/kodi-repo** with **Actions: Read and write**. To test or retry the handoff without releasing a new version, run **Kodi release** on the ABC iView+ repository’s `main` branch and check the **Publish Kodi repository** run here. For add-ons without a dispatch setup, use **Publish Kodi repository** manually.
 
 To add a future add-on, register its Kodi ID and its JCalvi GitHub repository in `addons.json`. The upstream release needs a tag that matches the version in its `addon.xml` (an optional `v` prefix is accepted), plus an attached Kodi ZIP named `<addon-id>-<version>.zip`. The workflow verifies the GitHub asset digest and the ZIP manifest before deploying the catalog.
