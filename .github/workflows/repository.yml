@@ -19,6 +19,8 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Test repository package routing
+        run: python3 -m unittest -v test_repository
       - name: Build the Kodi repository
         env:
           KODI_GITHUB_TOKEN: ${{ github.token }}

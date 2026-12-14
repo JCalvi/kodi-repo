@@ -24,7 +24,7 @@ def fetch(url):
         return response.read()
 
 
-def publish_addon(site, entry):
+def publish_addon(site, entry, kodi=None):
     addon_id = entry['id']
     repository = entry['repository']
     if not re.fullmatch(r'[a-zA-Z0-9_.-]+', addon_id) or addon_id in {'.', '..'}:
@@ -38,8 +38,9 @@ def publish_addon(site, entry):
         raise ValueError(f'{repository} has no supported stable release: {tag}')
     version = tag.removeprefix('v')
     filename = f'{addon_id}-{version}.zip'
-    asset, = (asset for asset in release['assets'] if asset['name'] == filename)
-    package = fetch(f'https://github.com/{repository}/releases/download/{tag}/{filename}')
+    asset_name = filename if kodi is None else f'{addon_id}-{version}-Kodi{kodi}-windows-x64.zip'
+    asset, = (asset for asset in release['assets'] if asset['name'] == asset_name)
+    package = fetch(f'https://github.com/{repository}/releases/download/{tag}/{asset_name}')
     digest = f'sha256:{hashlib.sha256(package).hexdigest()}'
     if digest != asset.get('digest') or len(package) != asset['size']:
         raise ValueError(f'GitHub asset integrity check failed for {filename}')
@@ -53,8 +54,15 @@ def publish_addon(site, entry):
         if manifest.tag != 'addon' or manifest.get('id') != addon_id or manifest.get('version') != version:
             raise ValueError(f'ZIP manifest does not match {filename}')
         for extension in manifest.findall('extension'):
-            if library := extension.get('library'):
-                archive.getinfo(f'{addon_id}/{library}')
+            for key, library in extension.attrib.items():
+                if key == 'library' or key.startswith('library_'):
+                    archive.getinfo(f'{addon_id}/{library}')
+        if kodi is not None:
+            api = manifest.find("./requires/import[@addon='kodi.binary.instance.pvr']")
+            if api is None or api.get('version') != {'21': '8.3.0', '22': '9.2.0'}[kodi]:
+                raise ValueError(f'Wrong PVR API for Kodi {kodi}: {asset_name}')
+            if manifest.findtext("./extension[@point='xbmc.addon.metadata']/platform") != 'windows-x86_64':
+                raise ValueError(f'Wrong platform: {asset_name}')
         metadata = manifest.find("./extension[@point='xbmc.addon.metadata']")
         assets = {node.text for node in metadata.findall('assets/*')} if metadata is not None else set()
         assets.update(('icon.png', 'fanart.jpg', 'changelog.txt'))
@@ -75,6 +83,13 @@ def publish_addon(site, entry):
     return manifest
 
 
+def write_index(site, index):
+    ET.indent(index)
+    index_xml = ET.tostring(index, encoding='utf-8', xml_declaration=True)
+    (site / 'addons.xml').write_bytes(index_xml)
+    (site / 'addons.xml.sha256').write_text(hashlib.sha256(index_xml).hexdigest() + '\n', encoding='ascii')
+
+
 def main():
     site = Path(sys.argv[1])
     site.mkdir(parents=True, exist_ok=True)
@@ -93,11 +108,17 @@ def main():
     index.append(repository)
     entries = json.loads((SOURCE / 'addons.json').read_text(encoding='utf-8'))
     for entry in entries:
-        index.append(publish_addon(site, entry))
-    ET.indent(index)
-    index_xml = ET.tostring(index, encoding='utf-8', xml_declaration=True)
-    (site / 'addons.xml').write_bytes(index_xml)
-    (site / 'addons.xml.sha256').write_text(hashlib.sha256(index_xml).hexdigest() + '\n', encoding='ascii')
+        if not entry.get('kodi_versions'):
+            index.append(publish_addon(site, entry))
+    write_index(site, index)
+    for kodi in ('21', '22'):
+        target = site / ('kodi' + kodi)
+        target.mkdir()
+        binary_index = ET.Element('addons')
+        for entry in entries:
+            if kodi in entry.get('kodi_versions', []):
+                binary_index.append(publish_addon(target, entry, kodi))
+        write_index(target, binary_index)
 
     available = ''.join(
         f'<li>{html.escape(addon.attrib["name"])} {html.escape(addon.attrib["version"])}</li>'
