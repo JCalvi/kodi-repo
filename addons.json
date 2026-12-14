@@ -2,5 +2,14 @@
   {
     "id": "plugin.video.abc_iviewjc",
     "repository": "JCalvi/plugin.video.abc_iviewjc"
+  },
+  {
+    "id": "pvr.mediaportal.standalone",
+    "repository": "JCalvi/pvr.mediaportal.standalone",
+    "kodi_versions": [
+      "21",
+      "22"
+    ],
+    "source_required": true
   }
 ]

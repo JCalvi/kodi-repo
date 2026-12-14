@@ -1,6 +1,6 @@
 # JCalvi Kodi Repository
 
-Install and update ABC iView+ and future Kodi add-ons by JCalvi.
+Install and update ABC iView+ and MediaPortal PVR Standalone Client by JCalvi.
 
 ## Install in Kodi
 
@@ -13,6 +13,12 @@ Kodi 21 or later is recommended for [ABC iView+](https://github.com/JCalvi/plugi
 5. Open **ABC iView+** from **Video add-ons**.
 
 You can also download the repository ZIP from the [JCalvi Kodi Repository page](https://jcalvi.github.io/kodi-repo/) and select it from local storage in step 3.
+
+## MediaPortal PVR Standalone Client
+
+For Windows x64 on Kodi 21 Omega or Kodi 22 Piers, install repository version 1.1.0 or newer, then choose **Install from repository → JCalvi Kodi Repository → PVR clients → MediaPortal PVR Standalone Client**. SlyGuy is not required for this PVR add-on. The repository selects the appropriate binary for your Kodi major version.
+
+See the [user guide, release notes and corresponding source](https://github.com/JCalvi/pvr.mediaportal.standalone) before migrating. The original KodiTV add-on has a separate ID; disable it before using the same tuner.
 
 ## Automatic updates
 
@@ -28,4 +34,4 @@ The GitHub Pages workflow rebuilds the catalog on pushes to this repository’s 
 
 ABC iView+ requests a catalog refresh after the release workflow verifies the stable release ZIP. In the [ABC iView+ repository’s Actions secrets](https://github.com/JCalvi/plugin.video.abc_iviewjc/settings/secrets/actions), set `KODI_CATALOG_DISPATCH_TOKEN` to a fine-grained GitHub token limited to **JCalvi/kodi-repo** with **Actions: Read and write**. To test or retry the handoff without releasing a new version, run **Kodi release** on the ABC iView+ repository’s `main` branch and check the **Publish Kodi repository** run here. For add-ons without a dispatch setup, use **Publish Kodi repository** manually.
 
-To add a future add-on, register its Kodi ID and its JCalvi GitHub repository in `addons.json`. The upstream release needs a tag that matches the version in its `addon.xml` (an optional `v` prefix is accepted), plus an attached Kodi ZIP named `<addon-id>-<version>.zip`. The workflow verifies the GitHub asset digest and the ZIP manifest before deploying the catalog.
+To add a future add-on, register its Kodi ID and its JCalvi GitHub repository in `addons.json`. For Windows binary add-ons, supply `kodi_versions` and assets named `<addon-id>-<version>-Kodi21-windows-x64.zip` and `<addon-id>-<version>-Kodi22-windows-x64.zip`. The standalone client also requires the corresponding source archive and matching source revision in its package. The upstream release needs a tag that matches the version in its `addon.xml` (an optional `v` prefix is accepted), plus an attached Kodi ZIP named `<addon-id>-<version>.zip`. The workflow verifies the GitHub asset digest and the ZIP manifest before deploying the catalog.
