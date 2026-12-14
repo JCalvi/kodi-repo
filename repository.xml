@@ -7,13 +7,13 @@
       <datadir>https://jcalvi.github.io/kodi-repo/</datadir>
       <hashes>false</hashes>
     </dir>
-    <dir minversion="21.0.0" maxversion="21.99.99">
+    <dir minversion="21.0.0" maxversion="21.89.999">
       <info>https://jcalvi.github.io/kodi-repo/kodi21/addons.xml</info>
       <checksum>https://jcalvi.github.io/kodi-repo/kodi21/addons.xml.sha256</checksum>
       <datadir>https://jcalvi.github.io/kodi-repo/kodi21/</datadir>
       <hashes>false</hashes>
     </dir>
-    <dir minversion="22.0.0" maxversion="22.99.99">
+    <dir minversion="21.90.0" maxversion="22.99.99">
       <info>https://jcalvi.github.io/kodi-repo/kodi22/addons.xml</info>
       <checksum>https://jcalvi.github.io/kodi-repo/kodi22/addons.xml.sha256</checksum>
       <datadir>https://jcalvi.github.io/kodi-repo/kodi22/</datadir>
@@ -27,3 +27,4 @@
     <website>https://github.com/JCalvi/kodi-repo</website>
   </extension>
 </addon>
+

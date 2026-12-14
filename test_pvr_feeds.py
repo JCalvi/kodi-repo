@@ -59,6 +59,16 @@ class TestFeeds(unittest.TestCase):
                     with ZipFile(folder/'pvr.demo/pvr.demo-1.0.zip') as z:
                         self.assertEqual(z.read('pvr.demo/pvr.demo.dll').decode(), folder.name[-2:])
 
+    def test_repository_routing(self):
+        def version(s):
+            return tuple(map(int, s.split('.')))
+        dirs = ET.parse(builder.SOURCE / 'repository.xml').findall("./extension/dir")
+        for api, expected in [('21.3.0', 'kodi21'), ('21.90.902', 'kodi22'), ('22.0.0', 'kodi22')]:
+            active = [d.findtext('datadir') for d in dirs
+                      if version(d.get('minversion')) <= version(api) <= version(d.get('maxversion', '999.0.0'))]
+            self.assertEqual(len(active), 2)
+            self.assertEqual(active[1], active[0] + expected + '/')
+
     def test_split(self):
         self.build()
 
@@ -69,3 +79,4 @@ class TestFeeds(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
