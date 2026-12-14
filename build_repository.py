@@ -111,19 +111,31 @@ def main():
         if not entry.get('kodi_versions'):
             index.append(publish_addon(site, entry))
     write_index(site, index)
+    binary_available = []
     for kodi in ('21', '22'):
         target = site / ('kodi' + kodi)
         target.mkdir()
         binary_index = ET.Element('addons')
         for entry in entries:
             if kodi in entry.get('kodi_versions', []):
-                binary_index.append(publish_addon(target, entry, kodi))
+                addon = publish_addon(target, entry, kodi)
+                binary_index.append(addon)
+                binary_available.append((kodi, addon, entry))
         write_index(target, binary_index)
 
     available = ''.join(
         f'<li>{html.escape(addon.attrib["name"])} {html.escape(addon.attrib["version"])}</li>'
         for addon in index if addon.get('id') != repo_id
     )
+    for kodi, addon, entry in binary_available:
+        addon_id, version = addon.get('id'), addon.get('version')
+        asset = f'kodi{kodi}/{addon_id}/{addon_id}-{version}.zip'
+        source_url = f'https://github.com/{entry["repository"]}/releases/tag/v{version}'
+        available += (
+            f'<li>{html.escape(addon.get("name"))} {html.escape(version)} '
+            f'(Kodi {kodi}, Windows x64) — <a href="{html.escape(asset)}">ZIP</a> '
+            f'· <a href="{html.escape(source_url)}">Release and corresponding source</a></li>'
+        )
     (site / 'index.html').write_text(f'''<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
