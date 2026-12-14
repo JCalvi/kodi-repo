@@ -24,7 +24,10 @@ def fetch(url):
         return response.read()
 
 
-def publish_addon(site, entry):
+PVR_APIS = {'21': '8.3.0', '22': '9.2.0'}
+
+
+def publish_addon(site, entry, major=None, release=None):
     addon_id = entry['id']
     repository = entry['repository']
     if not re.fullmatch(r'[a-zA-Z0-9_.-]+', addon_id) or addon_id in {'.', '..'}:
@@ -32,14 +35,16 @@ def publish_addon(site, entry):
     if not re.fullmatch(r'JCalvi/[a-zA-Z0-9_.-]+', repository):
         raise ValueError(f'Expected a JCalvi GitHub repository: {repository}')
 
-    release = json.loads(fetch(f'https://api.github.com/repos/{repository}/releases/latest'))
+    if release is None:
+        release = json.loads(fetch(f'https://api.github.com/repos/{repository}/releases/latest'))
     tag = release['tag_name']
     if not re.fullmatch(r'v?\d+(?:\.\d+)+', tag) or release['draft'] or release['prerelease']:
         raise ValueError(f'{repository} has no supported stable release: {tag}')
     version = tag.removeprefix('v')
     filename = f'{addon_id}-{version}.zip'
-    asset, = (asset for asset in release['assets'] if asset['name'] == filename)
-    package = fetch(f'https://github.com/{repository}/releases/download/{tag}/{filename}')
+    source_name = filename if major is None else f'{addon_id}-{version}-Kodi{major}-windows-x64.zip'
+    asset, = (asset for asset in release['assets'] if asset['name'] == source_name)
+    package = fetch(f'https://github.com/{repository}/releases/download/{tag}/{source_name}')
     digest = f'sha256:{hashlib.sha256(package).hexdigest()}'
     if digest != asset.get('digest') or len(package) != asset['size']:
         raise ValueError(f'GitHub asset integrity check failed for {filename}')
@@ -52,6 +57,15 @@ def publish_addon(site, entry):
         manifest = ET.fromstring(archive.read(f'{addon_id}/addon.xml'))
         if manifest.tag != 'addon' or manifest.get('id') != addon_id or manifest.get('version') != version:
             raise ValueError(f'ZIP manifest does not match {filename}')
+        if major is not None:
+            api = manifest.find("./requires/import[@addon='kodi.binary.instance.pvr']")
+            platform = manifest.findtext("./extension[@point='xbmc.addon.metadata']/platform")
+            client = manifest.find("./extension[@point='kodi.pvrclient']")
+            if (api is None or api.get('version') != PVR_APIS[major] or
+                    platform != 'windows-x86_64' or client is None or
+                    client.get('library_windows') != f'{addon_id}.dll'):
+                raise ValueError(f'Wrong platform, PVR API or library in {source_name}')
+            archive.getinfo(f'{addon_id}/{addon_id}.dll')
         for extension in manifest.findall('extension'):
             if library := extension.get('library'):
                 archive.getinfo(f'{addon_id}/{library}')
@@ -92,16 +106,32 @@ def main():
     index = ET.Element('addons')
     index.append(repository)
     entries = json.loads((SOURCE / 'addons.json').read_text(encoding='utf-8'))
+    feeds = {major: ET.Element('addons') for major in PVR_APIS}
     for entry in entries:
-        index.append(publish_addon(site, entry))
-    ET.indent(index)
-    index_xml = ET.tostring(index, encoding='utf-8', xml_declaration=True)
-    (site / 'addons.xml').write_bytes(index_xml)
-    (site / 'addons.xml.sha256').write_text(hashlib.sha256(index_xml).hexdigest() + '\n', encoding='ascii')
+        if 'format' not in entry:
+            index.append(publish_addon(site, entry))
+            continue
+        if entry['format'] != 'windows-x64-pvr':
+            raise ValueError('Unsupported package format')
+        repo = entry['repository']
+        if not re.fullmatch(r'JCalvi/[a-zA-Z0-9_.-]+', repo):
+            raise ValueError('Invalid repository')
+        release = json.loads(fetch(f'https://api.github.com/repos/{repo}/releases/latest'))
+        for major, feed in feeds.items():
+            target = site / f'kodi{major}'
+            target.mkdir(exist_ok=True)
+            feed.append(publish_addon(target, entry, major, release))
+
+    for folder, contents in [(site, index)] + [(site / f'kodi{k}', v) for k, v in feeds.items()]:
+        folder.mkdir(exist_ok=True)
+        ET.indent(contents)
+        xml = ET.tostring(contents, encoding='utf-8', xml_declaration=True)
+        (folder / 'addons.xml').write_bytes(xml)
+        (folder / 'addons.xml.sha256').write_text(hashlib.sha256(xml).hexdigest() + '\n', encoding='ascii')
 
     available = ''.join(
         f'<li>{html.escape(addon.attrib["name"])} {html.escape(addon.attrib["version"])}</li>'
-        for addon in index if addon.get('id') != repo_id
+        for addon in [*index, *feeds["21"]] if addon.get('id') != repo_id
     )
     (site / 'index.html').write_text(f'''<!doctype html>
 <html lang="en">
