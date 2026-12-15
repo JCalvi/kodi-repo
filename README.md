@@ -18,7 +18,7 @@ You can also download the repository ZIP from the [JCalvi Kodi Repository page](
 
 For Windows x64 on Kodi 21 Omega or Kodi 22 Piers, install repository version 1.1.0 or newer, then choose **Install from repository → JCalvi Kodi Repository → PVR clients → MediaPortal PVR Standalone Client**. SlyGuy is not required for this PVR add-on. The repository selects the appropriate binary for your Kodi major version.
 
-See the [user guide, release notes and corresponding source](https://github.com/JCalvi/pvr.mediaportal.standalone) before migrating. The original KodiTV add-on has a separate ID; disable it before using the same tuner.
+See the [user guide, release notes and corresponding source](https://github.com/JCalvi/pvr.mediaportal.standalone) for setup. Stop any other TV server using the same tuner. Existing MediaPortal 2.5 users can follow the [MediaPortal migration guide](https://github.com/JCalvi/pvr.mediaportal.standalone/blob/main/GUIDE.md#moving-from-mediaportal-25).
 
 ## Automatic updates
 
