@@ -11,5 +11,14 @@
       "22"
     ],
     "source_required": true
+  },
+  {
+    "id": "pvr.tvschedulerpro",
+    "repository": "JCalvi/pvr.tvschedulerpro",
+    "kodi_versions": [
+      "21",
+      "22"
+    ],
+    "source_required": true
   }
 ]

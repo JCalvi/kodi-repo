@@ -14,6 +14,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      tvsp: ${{ steps.tvsp.outputs.files }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v6
@@ -44,6 +46,11 @@ jobs:
         env:
           KODI_GITHUB_TOKEN: ${{ github.token }}
         run: python3 build_repository.py _site
+      - name: Capture verified TVSP checksums
+        id: tvsp
+        working-directory: _site
+        run: |
+          echo "files=$(sha256sum kodi{21,22}/pvr.tvschedulerpro/*.zip | base64 -w0)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
@@ -61,3 +68,27 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+      - name: Verify published TVSP downloads and catalog entries
+        env:
+          FILES: ${{ needs.build.outputs.tvsp }}
+        run: |
+          set -euo pipefail
+          echo "$FILES" | base64 -d > expected
+          test "$(wc -l < expected)" -eq 2
+          while read -r digest path; do
+            dir=${path%%/*}
+            ver=${path##*/pvr.tvschedulerpro-}
+            ver=${ver%.zip}
+            site=https://jcalvi.github.io/kodi-repo
+            for attempt in {1..12}; do
+              if curl -fsSL --max-time 25 "$site/$dir/addons.xml?deploy=$GITHUB_RUN_ID-$attempt" -o index.xml &&
+                 grep -F 'id="pvr.tvschedulerpro"' index.xml | grep -F "version=\"$ver\"" &&
+                 curl -fsSL --max-time 30 "$site/$path" -o client.zip &&
+                 echo "$digest  client.zip" | sha256sum -c -; then
+                echo "Verified $site/$path"
+                break
+              fi
+              if [ "$attempt" = 12 ]; then exit 1; fi
+              sleep 10
+            done
+          done < expected
