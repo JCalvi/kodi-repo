@@ -20,7 +20,7 @@ Install repository 1.1.0 or newer on Windows x64 with Kodi 21 Omega or 22 Piers.
 
 Run TV Scheduler Pro for Windows on the same PC. In **Configure → TVSP connection**, enter the tray access key and local port (default 8420). The client supports live TV and radio, RAM timeshift, guide and instant recordings and recorded playback. See the [setup guide](https://github.com/JCalvi/pvr.tvschedulerpro) and [releases with source](https://github.com/JCalvi/pvr.tvschedulerpro/releases).
 
-TV Scheduler Pro PVR 1.0.2 with the updated TVSP backend lists existing recordings from the configured capture folders under **TV → Recordings**, including NFO episode details and local artwork. The same recordings can still be imported by a standard Kodi TV Shows video source.
+TV Scheduler Pro PVR 1.0.3 with the updated TVSP backend lists existing recordings from the configured capture folders under **TV → Recordings**, including NFO episode details and local artwork. TVSP pushes recording catalogue changes to Kodi over the authenticated local connection, avoiding periodic recording-list polling. The same recordings can still be imported by a standard Kodi TV Shows video source.
 
 ## MediaPortal PVR Standalone Client
 
